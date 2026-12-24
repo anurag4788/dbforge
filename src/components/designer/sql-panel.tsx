@@ -71,6 +71,7 @@ export function SqlPanel() {
       <div className="min-h-0 flex-1 overflow-auto">
         {result.ok ? (
           <CodeMirror
+            theme="dark"
             value={result.sql}
             readOnly
             extensions={extensions}

@@ -51,6 +51,7 @@ interface SchemaState {
     relationshipId: string,
     changes: Partial<Pick<Relationship, "type" | "onDelete" | "onUpdate">>
   ) => RuleResult;
+  renameSchema: (name: string) => void;
 }
 
 function getNextTableName(tables: DatabaseTable[]): string {
@@ -138,6 +139,11 @@ export const useSchemaStore = create<SchemaState>((set, get) => ({
 
   selectTable: (tableId) =>
     set({ selectedTableId: tableId, selectedRelationshipId: null }),
+    renameSchema: (name) => {
+    set((state) => ({
+      schema: { ...state.schema, name },
+    }));
+  },
 
 
   addColumn :(tableId) => {

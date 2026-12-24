@@ -11,28 +11,36 @@ import {
   type OnNodesChange,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { SqlPanel } from "./sql-panel";
+import { Database, Plus } from "lucide-react";
+import  Link  from "next/link";
 
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { colorForTable } from "@/lib/table-colors";
+import { validateSchema } from "@/lib/sql/validators/schema-validator";
 import { useSchemaStore } from "@/stores/schema-store";
 import { PropertiesPanel } from "./properties-panel";
+import { SqlPanel } from "./sql-panel";
 import { TableNode, type TableNodeType } from "./table-node";
-import { validateSchema } from "@/lib/sql/validators/schema-validator";
 
 const nodeTypes = { table: TableNode };
 
 export function DesignerCanvas() {
-    const schema = useSchemaStore((s) => s.schema);
-
-  const tables = useSchemaStore((s) => s.schema.tables);
-  const relationships = useSchemaStore((s) => s.schema.relationships);
+  const schema = useSchemaStore((s) => s.schema);
   const positions = useSchemaStore((s) => s.layout.tablePositions);
   const selectedTableId = useSchemaStore((s) => s.selectedTableId);
+  const selectedRelationshipId = useSchemaStore(
+    (s) => s.selectedRelationshipId
+  );
   const addTable = useSchemaStore((s) => s.addTable);
   const moveTable = useSchemaStore((s) => s.moveTable);
   const selectTable = useSchemaStore((s) => s.selectTable);
+  const selectRelationship = useSchemaStore((s) => s.selectRelationship);
   const addRelationship = useSchemaStore((s) => s.addRelationship);
-  const selectedRelationshipId = useSchemaStore((s) => s.selectedRelationshipId);
+  const renameSchema = useSchemaStore((s) => s.renameSchema);
+
+  const { tables, relationships } = schema;
+  const [connectionError, setConnectionError] = useState<string | null>(null);
 
   const issues = useMemo(() => validateSchema(schema), [schema]);
   const brokenRelationshipIds = useMemo(
@@ -40,20 +48,21 @@ export function DesignerCanvas() {
     [issues]
   );
 
-  const selectRelationship = useSchemaStore((s) => s.selectRelationship);
-
-  const [connectionError, setConnectionError] = useState<string | null>(null);
-
   const nodes: TableNodeType[] = useMemo(
     () =>
       tables.map((t) => ({
         id: t.id,
         type: "table" as const,
         position: positions[t.id] ?? { x: 0, y: 0 },
-        data: { table: t },
+        data: {
+          table: t,
+          foreignKeyColumnIds: relationships
+            .filter((r) => r.sourceTableId === t.id)
+            .map((r) => r.sourceColumnId),
+        },
         selected: t.id === selectedTableId,
       })),
-    [tables, positions, selectedTableId]
+    [tables, relationships, positions, selectedTableId]
   );
 
   const edges: Edge[] = useMemo(
@@ -67,8 +76,11 @@ export function DesignerCanvas() {
         label: r.type === "one-to-one" ? "1:1" : "1:n",
         selected: r.id === selectedRelationshipId,
         style: brokenRelationshipIds.has(r.id)
-          ? { stroke: "#dc2626", strokeWidth: 2 }
-          : undefined,
+          ? { stroke: "#ef4444", strokeWidth: 2 }
+          : {
+              stroke: r.id === selectedRelationshipId ? "#38bdf8" : "#94a3b8",
+              strokeWidth: 1.5,
+            },
       })),
     [relationships, selectedRelationshipId, brokenRelationshipIds]
   );
@@ -97,8 +109,15 @@ export function DesignerCanvas() {
 
   return (
     <div className="flex h-screen flex-col">
-      <header className="flex items-center gap-3 border-b px-4 py-2">
+      <header className="flex items-center gap-3 border-b bg-card px-4 py-2">
+        <Database className="size-5 text-sky-400" />
         <span className="font-semibold">DBForge</span>
+        <Input
+          aria-label="Project name"
+          className="h-8 w-52"
+          value={schema.name}
+          onChange={(e) => renameSchema(e.target.value)}
+        />
         <Button
           size="sm"
           onClick={() =>
@@ -108,13 +127,18 @@ export function DesignerCanvas() {
             })
           }
         >
-          Add table
+          <Plus /> Add table
         </Button>
         {connectionError && (
           <span className="text-sm text-destructive">{connectionError}</span>
         )}
+                <Link
+          href="/excel-to-sql"
+          className="ml-auto text-sm text-muted-foreground hover:text-foreground"
+        >
+          Excel to SQL
+        </Link>
       </header>
-
 
       <div className="flex min-h-0 flex-1">
         <div className="flex-1">
@@ -122,6 +146,7 @@ export function DesignerCanvas() {
             nodes={nodes}
             edges={edges}
             nodeTypes={nodeTypes}
+            forceColorMode="dark"
             onNodesChange={handleNodesChange}
             onConnect={handleConnect}
             onEdgeClick={(_, edge) => {
@@ -138,14 +163,15 @@ export function DesignerCanvas() {
             }}
             fitView
           >
-            <Background />
+            <Background gap={20} />
             <Controls />
-            <MiniMap />
+            <MiniMap nodeColor={(node) => colorForTable(node.id)} />
           </ReactFlow>
         </div>
         <PropertiesPanel />
       </div>
-            <SqlPanel />
+
+      <SqlPanel />
     </div>
   );
 }

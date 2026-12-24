@@ -231,3 +231,14 @@ describe("store: relationships", () => {
     expect(state().selectedRelationshipId).toBeNull();
   });
 });
+describe("store: database name", () => {
+  it("renames the database without touching the tables", () => {
+    state().addTable();
+    const tablesBefore = state().schema.tables;
+
+    state().renameSchema("shop_db");
+
+    expect(state().schema.name).toBe("shop_db");
+    expect(state().schema.tables).toBe(tablesBefore);
+  });
+});
